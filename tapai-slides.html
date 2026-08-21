@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trợ lý AI TAPAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#eef2f9;
+  --paper:#ffffff;
+  --ink:#0f2340;
+  --muted:#5a6b85;
+  --line:#d7e0ef;
+  --accent:#1d5fe0;
+  --accent-soft:#e8effc;
+  --accent-deep:#123c8f;
+  --red:#d8262c;
+  --gold:#e9a417;
+  --teal:#0e9f8a;
+  --shadow:0 10px 30px rgba(15,35,64,.10);
+  font-size:16px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+  overflow:hidden;
+}
+.viewport{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+.stage{width:1280px;height:720px;position:relative;flex:none}
+
+/* ---------- slide chrome ---------- */
+.slide{
+  position:absolute;inset:0;background:var(--paper);
+  visibility:hidden;opacity:0;transform:translateX(24px);
+  transition:opacity .45s ease,transform .45s ease,visibility 0s linear .45s;
+  padding:64px 72px 84px;overflow:hidden;
+}
+.slide.on{visibility:visible;opacity:1;transform:none;transition:opacity .45s ease,transform .45s ease}
+.chrome{position:absolute;left:0;right:0;bottom:0;height:44px;display:flex;align-items:center;
+  padding:0 72px;justify-content:space-between;pointer-events:none;z-index:40}
+.chrome .brand{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.14em;color:var(--muted)}
+.chrome .brand b{color:var(--accent);font-weight:600}
+.chrome .pageno{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.14em;color:var(--muted)}
+.progress{position:absolute;top:0;left:0;height:3px;background:var(--accent);width:0;transition:width .4s ease;z-index:50}
+.navbtn{position:absolute;top:50%;transform:translateY(-50%);z-index:60;width:44px;height:44px;border-radius:50%;
+  border:1px solid var(--line);background:rgba(255,255,255,.9);color:var(--ink);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:all .2s}
+.navbtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.navbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.navbtn.prev{left:14px}.navbtn.next{right:14px}
+.navbtn svg{width:18px;height:18px}
+.dots{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:7px;z-index:60}
+.dots button{width:8px;height:8px;border-radius:50%;border:none;background:var(--line);cursor:pointer;padding:0;transition:all .25s}
+.dots button.cur{background:var(--accent);transform:scale(1.35)}
+.dots button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- typography ---------- */
+.eyebrow{font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600;letter-spacing:.22em;
+  text-transform:uppercase;color:var(--accent);display:flex;align-items:center;gap:12px}
+.eyebrow::before{content:"";width:26px;height:2px;background:var(--accent)}
+h1{font-size:52px;font-weight:800;line-height:1.12;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:36px;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
+h2 .alt{color:var(--gold)}
+.sub{color:var(--muted);font-size:16px;line-height:1.55;max-width:62ch}
+.small{font-size:13px;color:var(--muted);line-height:1.5}
+
+/* ---------- reveal animations ---------- */
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.a,.p,.f{opacity:0}
+.slide.on .a{animation:rise .6s cubic-bezier(.2,.7,.3,1) both;animation-delay:var(--d,0s)}
+.slide.on .p{animation:pop .5s cubic-bezier(.2,.7,.3,1) both;animation-delay:var(--d,0s)}
+.slide.on .f{animation:fadein .8s ease both;animation-delay:var(--d,0s)}
+
+/* flowing connector lines */
+@keyframes dashflow{to{stroke-dashoffset:-24}}
+@keyframes drawin{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.slide.on .flow{stroke-dasharray:7 6;animation:dashflow 1.1s linear infinite}
+.slide.on .draw{stroke-dasharray:1;stroke-dashoffset:1;animation:drawin .9s ease forwards;animation-delay:var(--d,0s)}
+.slide svg .mdot{opacity:0}
+.slide.on svg .mdot{opacity:1;transition:opacity .3s ease .6s}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(29,95,224,.35)}50%{box-shadow:0 0 0 12px rgba(29,95,224,0)}}
+.slide.on .pulse{animation:pulse 2.2s ease-in-out infinite}
+/* elements with both reveal + pulse need BOTH animations, else pulse overrides pop and they stay at opacity:0 */
+.slide.on .p.pulse{
+  animation-name:pop,pulse;
+  animation-duration:.5s,2.2s;
+  animation-timing-function:cubic-bezier(.2,.7,.3,1),ease-in-out;
+  animation-fill-mode:both,none;
+  animation-iteration-count:1,infinite;
+  animation-delay:var(--d,0s),1.2s;
+}
+
+@media (prefers-reduced-motion:reduce){
+  .slide.on .a,.slide.on .p,.slide.on .f{animation-duration:.01s;animation-delay:0s}
+  .slide.on .flow,.slide.on .draw,.slide.on .pulse,.slide.on .p.pulse{animation:none;stroke-dasharray:none;stroke-dashoffset:0;opacity:1}
+  .slide svg .mdot{display:none}
+  .slide{transition-duration:.01s}
+}
+
+/* ---------- shared components ---------- */
+.chip{display:inline-flex;align-items:center;gap:8px;padding:8px 18px;border-radius:999px;
+  border:1px solid var(--line);background:var(--accent-soft);color:var(--accent-deep);
+  font-size:14px;font-weight:600}
+.stat{background:var(--accent-soft);border:1px solid #dbe6f8;border-radius:14px;padding:20px 22px;text-align:center}
+.stat .num{font-size:34px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+.stat .lbl{font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin-top:4px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 22px;box-shadow:var(--shadow)}
+.node{position:absolute;background:var(--paper);border:1.5px solid var(--line);border-radius:12px;
+  padding:10px 14px;text-align:center;font-size:13px;font-weight:600;box-shadow:var(--shadow)}
+.node .t{font-size:13px;font-weight:700}
+.node .d{font-size:11px;color:var(--muted);font-weight:500;margin-top:2px;line-height:1.35}
+.node.hero{background:var(--accent);border-color:var(--accent);color:#fff}
+.node.hero .d{color:#cddcfa}
+.node.soft{background:var(--accent-soft);border-color:#c8d9f5}
+.node.warm{background:#fdf3df;border-color:#f0d9a4}
+.tick{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45}
+.tick svg{flex:none;width:17px;height:17px;margin-top:2px;color:var(--accent)}
+.icobox{width:40px;height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);
+  display:flex;align-items:center;justify-content:center;flex:none}
+.icobox svg{width:20px;height:20px}
+
+/* ================= SLIDE-SPECIFIC ================= */
+
+/* S1 title */
+.s1{display:flex;padding:0}
+.s1 .left{width:430px;flex:none;position:relative;background:linear-gradient(160deg,#123c8f,#1d5fe0 70%,#3f7df0);overflow:hidden}
+.s1 .left .gridlines{position:absolute;inset:0;opacity:.35}
+.s1 .left .tag{position:absolute;left:44px;bottom:56px;color:#fff}
+.s1 .left .tag .big{font-size:30px;font-weight:800;letter-spacing:.02em}
+.s1 .left .tag .sm{font-size:12px;letter-spacing:.28em;opacity:.75;font-family:"IBM Plex Mono",monospace;margin-top:6px}
+.s1 .right{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 80px;gap:28px}
+.logos{display:flex;align-items:center;gap:22px}
+.logomark{display:flex;flex-direction:column;line-height:1.05}
+.logomark .nm{font-weight:800;font-size:26px;letter-spacing:.04em}
+.logomark .cap{font-size:9.5px;letter-spacing:.18em;color:var(--muted);font-family:"IBM Plex Mono",monospace;margin-top:3px}
+.logomark.etek .nm{color:var(--accent-deep)}
+.logomark.rik .nm{color:var(--red)}
+.logodiv{width:1px;height:44px;background:var(--line)}
+.meta-strip{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;
+  padding:16px 22px;display:flex;gap:48px;background:#fafcff}
+.meta-strip .k{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+.meta-strip .v{font-size:16px;font-weight:700;margin-top:4px}
+
+/* S2/S3 intro */
+.introgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.ecorow{display:flex;gap:12px;flex-wrap:wrap}
+.valrow{display:flex;gap:12px}
+
+/* S4 trainx */
+.wordmark{display:flex;align-items:baseline;font-weight:800;font-size:64px;letter-spacing:-.01em}
+.wordmark .seg{position:relative;padding:0 2px}
+.wordmark .hl{color:var(--accent)}
+.wm-exp{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.capgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.capgrid .card{text-align:left}
+.capgrid .en{font-size:21px;font-weight:800;color:var(--accent)}
+.capgrid .vi{font-size:13px;color:var(--muted);margin-top:2px}
+
+/* S5 chatbot flow */
+.diagram{position:relative}
+.diagram>svg{position:absolute;inset:0;width:100%;height:100%}
+.srcnode{position:absolute;width:230px;display:flex;gap:10px;align-items:flex-start;background:var(--paper);
+  border:1px solid var(--line);border-radius:11px;padding:10px 12px;box-shadow:var(--shadow)}
+.srcnode .t{font-size:12.5px;font-weight:700}
+.srcnode .d{font-size:10.5px;color:var(--muted);line-height:1.35;margin-top:1px}
+.botcore{position:absolute;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#3f7df0,#123c8f);
+  color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  box-shadow:0 14px 34px rgba(18,60,143,.35)}
+.botcore .nm{font-weight:800;font-size:22px;letter-spacing:.04em}
+.botcore .cp{font-size:9.5px;letter-spacing:.2em;opacity:.8;font-family:"IBM Plex Mono",monospace}
+.valnode{position:absolute;width:210px;background:var(--accent-soft);border:1px solid #c8d9f5;border-radius:11px;
+  padding:10px 14px}
+.valnode .t{font-size:13px;font-weight:700;color:var(--accent-deep)}
+.valnode .d{font-size:10.5px;color:var(--muted);margin-top:1px;line-height:1.35}
+.featrow{display:flex;gap:12px}
+.featrow .chip{font-size:12.5px;padding:7px 14px}
+
+/* S6 lms */
+.stepflow{position:relative;height:130px}
+.stepflow .stepnode{position:absolute;top:34px;width:190px;text-align:center}
+.stepflow .ball{width:52px;height:52px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;
+  color:#fff;font-weight:800;font-size:17px;box-shadow:var(--shadow)}
+.stepflow .cap{font-size:12px;font-weight:600;margin-top:8px;line-height:1.3}
+
+/* S7 pipeline */
+.pipe-stage{position:absolute;width:250px}
+.pipe-head{border-radius:12px;padding:10px 14px;color:#fff;font-weight:700;font-size:14px;display:flex;gap:10px;align-items:center}
+.pipe-head .n{width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:12.5px;flex:none}
+.pipe-body{background:var(--paper);border:1px solid var(--line);border-top:none;border-radius:0 0 12px 12px;padding:12px 14px;
+  font-size:12px;color:var(--muted);line-height:1.5;box-shadow:var(--shadow)}
+.pipe-body ul{list-style:none}
+.pipe-body li{padding-left:14px;position:relative;margin:3px 0}
+.pipe-body li::before{content:"";position:absolute;left:0;top:7px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.benefit-row{display:flex;gap:14px}
+.benefit-row .card{flex:1;display:flex;gap:12px;align-items:center;padding:14px 16px}
+.benefit-row .t{font-size:13.5px;font-weight:700}
+.benefit-row .d{font-size:11.5px;color:var(--muted)}
+
+/* S8 features */
+.featlist{display:flex;flex-direction:column;gap:12px}
+.featitem{display:flex;gap:16px;border:1px solid var(--line);border-radius:13px;padding:13px 18px;background:var(--paper);box-shadow:var(--shadow)}
+.featitem .name{width:130px;flex:none;display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px}
+.featitem ul{list-style:none;font-size:12.5px;color:var(--muted);line-height:1.5;flex:1;columns:1}
+.featitem li{padding-left:14px;position:relative;margin:2px 0}
+.featitem li::before{content:"";position:absolute;left:0;top:7px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.featitem.auto{border-style:dashed;border-color:#c8d9f5;background:#fafcff}
+.sidebadge{writing-mode:initial;border:1.5px dashed var(--accent);border-radius:13px;background:var(--accent-soft);
+  padding:20px 18px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;
+  color:var(--accent-deep);font-weight:700;font-size:14px;line-height:1.5}
+
+/* S12-16 role slides */
+.role-left{position:absolute;left:0;top:120px;width:250px;background:var(--accent-soft);border:1px solid #c8d9f5;border-radius:14px;padding:18px 20px}
+.role-left .t{font-size:13px;font-weight:700;color:var(--accent-deep);margin-bottom:8px;letter-spacing:.06em;text-transform:uppercase}
+.role-left ul{list-style:none;font-size:13.5px;line-height:1.5}
+.role-left li{padding-left:16px;position:relative;margin:5px 0}
+.role-left li::before{content:"";position:absolute;left:2px;top:8px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.role-core{position:absolute;left:330px;width:170px;border-radius:14px;background:var(--accent);color:#fff;
+  padding:16px 18px;text-align:center;font-weight:800;font-size:19px;letter-spacing:.06em;box-shadow:0 12px 30px rgba(29,95,224,.35)}
+.role-core .cp{display:block;font-size:9.5px;letter-spacing:.2em;font-weight:500;opacity:.8;font-family:"IBM Plex Mono",monospace;margin-top:3px}
+.role-tasks{position:absolute;left:610px;right:0;top:96px;display:flex;flex-direction:column;gap:10px}
+.taskrow{display:flex;gap:12px;align-items:center;background:var(--paper);border:1px solid var(--line);
+  border-radius:11px;padding:10px 16px;font-size:14px;font-weight:500;box-shadow:var(--shadow)}
+.taskrow .icobox{width:34px;height:34px;border-radius:9px}
+.taskrow .icobox svg{width:17px;height:17px}
+
+/* S17 advantages */
+.advgrid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:14px;height:500px}
+.advgrid .card{padding:16px 18px;display:flex;flex-direction:column;gap:9px;overflow:hidden}
+.advgrid .hd{display:flex;align-items:center;gap:10px;font-weight:800;font-size:14.5px;color:var(--accent-deep)}
+.advgrid ul{list-style:none;font-size:11.5px;color:var(--muted);line-height:1.45}
+.advgrid li{padding-left:12px;position:relative;margin:3px 0}
+.advgrid li::before{content:"";position:absolute;left:0;top:6px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
+
+/* S18 roadmap */
+.road{position:relative;height:430px}
+.roaditem{position:absolute;width:200px}
+.roaditem .hd-tag{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;letter-spacing:.12em;color:var(--accent)}
+.roaditem .ph{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-top:2px}
+.roaditem .nm{font-size:15px;font-weight:800;margin-top:4px;line-height:1.25}
+.roaditem .dt{font-size:11px;color:var(--muted);line-height:1.45;margin-top:6px}
+.roadball{position:absolute;width:22px;height:22px;border-radius:50%;background:var(--paper);border:5px solid var(--accent);z-index:5}
+</style>
+</head>
+<body>
+<div class="viewport">
+  <div class="stage" id="stage">
+    <div class="progress" id="progress"></div>
+
+    <!-- ============ SLIDE 1 — TITLE ============ -->
+    <section class="slide s1" data-title="Trang bìa">
+      <div class="left">
+        <svg class="gridlines" viewBox="0 0 430 720" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <pattern id="gp" width="43" height="43" patternUnits="userSpaceOnUse">
+              <path d="M43 0H0V43" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1"/>
+            </pattern>
+          </defs>
+          <rect width="430" height="720" fill="url(#gp)"/>
+          <path class="flow" d="M-20 590 C 120 540, 190 640, 450 560" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="2"/>
+          <path class="flow" d="M-20 640 C 140 600, 230 700, 450 620" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2"/>
+          <circle r="4" fill="#fff">
+            <animateMotion dur="6s" repeatCount="indefinite" path="M-20 590 C 120 540, 190 640, 450 560"/>
+          </circle>
+        </svg>
+        <div class="tag a" style="--d:.5s">
+          <div class="big">TAPAI</div>
+          <div class="sm">TAN PHAT AI ASSISTANT</div>
+        </div>
+      </div>
+      <div class="right">
+        <div class="logos a" style="--d:.05s">
+          <div class="logomark etek"><span class="nm">ETEK</span><span class="cap">TOTAL AUTOMATION SOLUTIONS</span></div>
+          <div class="logodiv"></div>
+          <div class="logomark rik"><span class="nm">Rikkei<span style="color:var(--accent)">Edu</span></span><span class="cap">WHERE DREAMS COME TRUE</span></div>
+        </div>
+        <div>
+          <div class="eyebrow a" style="--d:.15s">Đề xuất hợp tác</div>
+          <h1 class="a" style="--d:.25s;margin-top:16px">Dự án phát triển<br>trợ lý AI <span style="color:var(--accent)">TAPAI</span></h1>
+        </div>
+        <p class="sub a" style="--d:.4s">Trợ lý AI nội bộ cho Tân Phát ETEK — hiểu tổ chức, làm chủ dữ liệu,<br>phục vụ mọi phòng ban trên một nền tảng thống nhất.</p>
+        <div class="meta-strip a" style="--d:.5s">
+          <div><div class="k">Thời gian</div><div class="v">08 / 2026</div></div>
+          <div><div class="k">Đơn vị triển khai</div><div class="v">Rikkei Edu</div></div>
+          <div><div class="k">Hình thức</div><div class="v">On-premise</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 2 — RIKKEISOFT ============ -->
+    <section class="slide" data-title="Giới thiệu Rikkeisoft">
+      <div class="eyebrow a">Về chúng tôi</div>
+      <h2 class="a" style="--d:.08s;margin-top:12px">Giới thiệu Rikkeisoft</h2>
+      <p class="sub a" style="--d:.15s;margin-top:10px">Tập đoàn công nghệ thành lập năm 2012.</p>
+      <div class="introgrid" style="margin-top:34px">
+        <div class="stat p" style="--d:.2s"><div class="num">2.500+</div><div class="lbl">Nhân sự toàn cầu</div></div>
+        <div class="stat p" style="--d:.28s"><div class="num">10</div><div class="lbl">Văn phòng đại diện</div></div>
+        <div class="stat p" style="--d:.36s"><div class="num">1.000+</div><div class="lbl">Dự án</div></div>
+        <div class="stat p" style="--d:.44s"><div class="num">500+</div><div class="lbl">Dự án</div></div>
+        <div class="stat p" style="--d:.52s"><div class="num">12+</div><div class="lbl">Năm phát triển</div></div>
+        <div class="stat p" style="--d:.6s"><div class="num">2028+</div><div class="lbl">Dự kiến IPO</div></div>
+      </div>
+      <div style="margin-top:44px">
+        <div class="small a" style="--d:.68s;letter-spacing:.14em;text-transform:uppercase;font-family:'IBM Plex Mono',monospace;font-size:11px">Hệ sinh thái</div>
+        <div class="ecorow" style="margin-top:12px">
+          <span class="chip p" style="--d:.74s">Rikkeisoft</span>
+          <span class="chip p" style="--d:.8s">Rikkei Education</span>
+          <span class="chip p" style="--d:.86s">Rikkei AI</span>
+          <span class="chip p" style="--d:.92s">Rikkei Japan</span>
+          <span class="chip p" style="--d:.98s">RKTech (Mỹ)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 3 — RIKKEI EDUCATION ============ -->
+    <section class="slide" data-title="Giới thiệu Rikkei Education">
+      <div class="eyebrow a">Về chúng tôi</div>
+      <h2 class="a" style="--d:.08s;margin-top:12px">Giới thiệu Rikkei Education</h2>
+      <p class="sub a" style="--d:.15s;margin-top:10px">Tổ chức Đào tạo và Phát triển nguồn nhân lực quốc tế, trực thuộc hệ sinh thái Rikkeisoft.</p>
+      <div class="introgrid" style="grid-template-columns:1fr 1fr;max-width:760px;margin-top:36px">
+        <div class="stat p" style="--d:.22s"><div class="num">3.000+</div><div class="lbl">Học viên / sinh viên</div></div>
+        <div class="stat p" style="--d:.3s"><div class="num">100+</div><div class="lbl">Đối tác doanh nghiệp</div></div>
+        <div class="stat p" style="--d:.38s"><div class="num">8</div><div class="lbl">Đối tác đại học</div></div>
+        <div class="stat p" style="--d:.46s"><div class="num">150+</div><div class="lbl">Nhân sự</div></div>
+      </div>
+      <div style="margin-top:46px">
+        <div class="small a" style="--d:.54s;letter-spacing:.14em;text-transform:uppercase;font-family:'IBM Plex Mono',monospace;font-size:11px">Giá trị cốt lõi</div>
+        <div class="valrow" style="margin-top:12px">
+          <span class="chip p" style="--d:.6s">Tin cậy</span>
+          <span class="chip p" style="--d:.66s">Thích ứng</span>
+          <span class="chip p" style="--d:.72s">Tận tâm</span>
+          <span class="chip p" style="--d:.78s">Tinh gọn</span>
+          <span class="chip p" style="--d:.84s">Thực tiễn</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 4 — TRAINX LABS ============ -->
+    <section class="slide" data-title="TrAInX Labs">
+      <div class="eyebrow a">Đơn vị R&amp;D</div>
+      <h2 class="a" style="--d:.08s;margin-top:12px">TrAInX Labs</h2>
+      <p class="sub a" style="--d:.15s;margin-top:8px;font-style:italic">Phòng nghiên cứu AI của Rikkei Education</p>
+
+      <div class="wordmark a" style="--d:.25s;margin-top:26px">
+        <span class="seg">Tr</span><span class="seg hl">AI</span><span class="seg">n</span><span class="seg hl">X</span><span class="seg" style="color:var(--muted);font-size:44px;margin-left:10px">Labs</span>
+      </div>
+
+      <div class="wm-exp" style="margin-top:22px">
+        <div class="card a" style="--d:.35s">
+          <div style="font-weight:800;color:var(--accent)">Tr(ain)</div>
+          <div class="small" style="margin-top:4px">Đào tạo &amp; huấn luyện</div>
+        </div>
+        <div class="card a" style="--d:.43s">
+          <div style="font-weight:800;color:var(--accent)">AI · X</div>
+          <div class="small" style="margin-top:4px">Transformation — đưa AI vào vận hành thực tế</div>
+        </div>
+        <div class="card a" style="--d:.51s">
+          <div style="font-weight:800;color:var(--accent)">Labs</div>
+          <div class="small" style="margin-top:4px">R&amp;D biến bài toán doanh nghiệp thành sản phẩm</div>
+        </div>
+      </div>
+
+      <div class="small a" style="--d:.6s;letter-spacing:.14em;text-transform:uppercase;font-family:'IBM Plex Mono',monospace;font-size:11px;margin-top:34px">Năng lực triển khai</div>
+      <div class="capgrid" style="margin-top:12px">
+        <div class="card p" style="--d:.66s"><div class="en">Research</div><div class="vi">Nghiên cứu ứng dụng</div></div>
+        <div class="card p" style="--d:.74s"><div class="en">Consulting</div><div class="vi">Tư vấn giải pháp</div></div>
+        <div class="card p" style="--d:.82s"><div class="en">Execution</div><div class="vi">Triển khai thực thi</div></div>
+        <div class="card p" style="--d:.9s"><div class="en">Training</div><div class="vi">Đào tạo chuyển giao</div></div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 5 — CHATBOT TRI THỨC NỘI BỘ ============ -->
+    <section class="slide" data-title="Chatbot tri thức nội bộ">
+      <div class="eyebrow a">Sản phẩm chúng tôi làm chủ</div>
+      <h2 class="a" style="--d:.08s;margin-top:10px">Chatbot tri thức nội bộ</h2>
+      <div class="featrow" style="margin-top:14px">
+        <span class="chip p" style="--d:.16s">Hiểu ngữ cảnh</span>
+        <span class="chip p" style="--d:.22s">Tri thức tập trung</span>
+        <span class="chip p" style="--d:.28s">Bảo mật tuyệt đối</span>
+        <span class="chip p" style="--d:.34s">Phản hồi tức thì 24/7</span>
+      </div>
+
+      <div class="diagram" style="margin-top:16px;height:400px">
+        <svg viewBox="0 0 1136 400" aria-hidden="true">
+          <defs>
+            <marker id="ar5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" fill="#9db4d8"/>
+            </marker>
+          </defs>
+          <g stroke="#9db4d8" stroke-width="1.8" fill="none">
+            <path id="p5a" class="flow" d="M250 62  C 360 62, 400 170, 486 190" marker-end="url(#ar5)"/>
+            <path id="p5b" class="flow" d="M250 132 C 350 132, 400 180, 486 196" marker-end="url(#ar5)"/>
+            <path id="p5c" class="flow" d="M250 202 C 340 202, 400 202, 486 202" marker-end="url(#ar5)"/>
+            <path id="p5d" class="flow" d="M250 272 C 350 272, 400 225, 486 208" marker-end="url(#ar5)"/>
+            <path id="p5e" class="flow" d="M250 342 C 360 342, 400 235, 486 214" marker-end="url(#ar5)"/>
+            <path id="p5f" class="flow" d="M646 178 C 730 140, 760 100, 856 84"  marker-end="url(#ar5)"/>
+            <path id="p5g" class="flow" d="M646 194 C 730 180, 760 160, 856 158" marker-end="url(#ar5)"/>
+            <path id="p5h" class="flow" d="M646 212 C 730 226, 760 244, 856 234" marker-end="url(#ar5)"/>
+            <path id="p5i" class="flow" d="M646 228 C 730 266, 760 296, 856 310" marker-end="url(#ar5)"/>
+          </g>
+          <g fill="var(--accent)">
+            <circle class="mdot" r="4"><animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#p5a"/></animateMotion></circle>
+            <circle class="mdot" r="4"><animateMotion dur="2.6s" begin="0.5s" repeatCount="indefinite"><mpath href="#p5c"/></animateMotion></circle>
+            <circle class="mdot" r="4"><animateMotion dur="2.6s" begin="1s" repeatCount="indefinite"><mpath href="#p5e"/></animateMotion></circle>
+            <circle class="mdot" r="4"><animateMotion dur="2.2s" begin="0.3s" repeatCount="indefinite"><mpath href="#p5g"/></animateMotion></circle>
+            <circle class="mdot" r="4"><animateMotion dur="2.2s" begin="1.2s" repeatCount="indefinite"><mpath href="#p5h"/></animateMotion></circle>
+          </g>
+        </svg>
+
+        <div class="srcnode a" style="--d:.2s;left:0;top:30px">
+          <div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div>
+          <div><div class="t">Tài liệu nội bộ</div><div class="d">PDF, DOCX, PPTX — quy trình, chính sách, quy định</div></div>
+        </div>
+        <div class="srcnode a" style="--d:.28s;left:0;top:100px">
+          <div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h20v14H2z"/><path d="M8 21h8M12 17v4"/></svg></div>
+          <div><div class="t">Wiki &amp; Knowledge Base</div><div class="d">Confluence, Notion, SharePoint…</div></div>
+        </div>
+        <div class="srcnode a" style="--d:.36s;left:0;top:170px">
+          <div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+          <div><div class="t">Hệ thống &amp; Công cụ</div><div class="d">Jira, CRM, HRM, ERP…</div></div>
+        </div>
+        <div class="srcnode a" style="--d:.44s;left:0;top:240px">
+          <div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 6 10-6"/></svg></div>
+          <div><div class="t">Email &amp; Cộng tác</div><div class="d">Gmail, Outlook, Google Drive…</div></div>
+        </div>
+        <div class="srcnode a" style="--d:.52s;left:0;top:310px">
+          <div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/></svg></div>
+          <div><div class="t">Website nội bộ</div><div class="d">Thông báo, tin tức, hướng dẫn</div></div>
+        </div>
+
+        <div class="botcore pulse p" style="--d:.55s;left:490px;top:127px">
+          <div class="nm">TAPAI</div>
+          <div class="cp">AI ASSISTANT</div>
+        </div>
+
+        <div class="valnode a" style="--d:.65s;left:866px;top:52px">
+          <div class="t">Tăng năng suất</div><div class="d">Tìm thông tin nhanh, giảm thời gian xử lý công việc</div>
+        </div>
+        <div class="valnode a" style="--d:.73s;left:866px;top:128px">
+          <div class="t">Chia sẻ tri thức</div><div class="d">Lan tỏa kiến thức trong tổ chức, giảm lệ thuộc cá nhân</div>
+        </div>
+        <div class="valnode a" style="--d:.81s;left:866px;top:204px">
+          <div class="t">Quyết định chính xác</div><div class="d">Thông tin chuẩn xác, cập nhật, đáng tin cậy</div>
+        </div>
+        <div class="valnode a" style="--d:.89s;left:866px;top:280px">
+          <div class="t">Tiết kiệm chi phí</div><div class="d">Giảm chi phí đào tạo, hỗ trợ và tìm kiếm thông tin</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 6 — LMS ============ -->
+    <section class="slide" data-title="Hệ thống LMS &amp; đào tạo số">
+      <div class="eyebrow a">Sản phẩm chúng tôi làm chủ</div>
+      <h2 class="a" style="--d:.08s;margin-top:10px">Hệ thống LMS &amp; Đào tạo số</h2>
+      <p class="sub a" style="--d:.15s;margin-top:8px">Nền tảng học tập trực tuyến toàn diện — kết nối tri thức, nâng tầm năng lực, kiến tạo tương lai.</p>
+
+      <div style="display:flex;gap:16px;margin-top:26px">
+        <div class="card a" style="--d:.22s;flex:1;display:flex;gap:12px;align-items:flex-start">
+          <div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="6 3 20 12 6 21 6 3"/></svg></div>
+          <div><div style="font-weight:700;font-size:14px">Học tập trực tuyến</div><div class="small" style="margin-top:3px">Học mọi lúc mọi nơi — video, tài liệu, bài giảng, bài test</div></div>
+        </div>
+        <div class="card a" style="--d:.3s;flex:1;display:flex;gap:12px;align-items:flex-start">
+          <div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+          <div><div style="font-weight:700;font-size:14px">Kiểm tra &amp; đánh giá</div><div class="small" style="margin-top:3px">Tạo bài kiểm tra, chấm điểm tự động, đánh giá chi tiết</div></div>
+        </div>
+        <div class="card a" style="--d:.38s;flex:1;display:flex;gap:12px;align-items:flex-start">
+          <div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 15 4-6 4 4 5-8"/></svg></div>
+          <div><div style="font-weight:700;font-size:14px">Theo dõi tiến độ</div><div class="small" style="margin-top:3px">Tiến độ học real-time, báo cáo trực quan để tối ưu đào tạo</div></div>
+        </div>
+        <div class="card a" style="--d:.46s;flex:1;display:flex;gap:12px;align-items:flex-start">
+          <div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+          <div><div style="font-weight:700;font-size:14px">Quản lý toàn diện</div><div class="small" style="margin-top:3px">Người học, khóa học, giảng viên, chứng chỉ trên một nền tảng</div></div>
+        </div>
+      </div>
+
+      <div class="introgrid" style="grid-template-columns:repeat(4,1fr);margin-top:20px">
+        <div class="stat p" style="--d:.5s"><div class="num">120</div><div class="lbl">Khóa học</div></div>
+        <div class="stat p" style="--d:.56s"><div class="num">2.350</div><div class="lbl">Học viên</div></div>
+        <div class="stat p" style="--d:.62s"><div class="num">76%</div><div class="lbl">Tỉ lệ hoàn thành</div></div>
+        <div class="stat p" style="--d:.68s"><div class="num">15</div><div class="lbl">Giảng viên</div></div>
+      </div>
+
+      <div class="small a" style="--d:.72s;letter-spacing:.14em;text-transform:uppercase;font-family:'IBM Plex Mono',monospace;font-size:11px;margin-top:26px">Quy trình đào tạo số</div>
+      <div class="stepflow">
+        <svg viewBox="0 0 1136 130" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">
+          <defs>
+            <marker id="ar6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" fill="#9db4d8"/>
+            </marker>
+          </defs>
+          <g stroke="#9db4d8" stroke-width="1.8" fill="none">
+            <line id="p6a" class="flow" x1="128" y1="60" x2="200" y2="60" marker-end="url(#ar6)"/>
+            <line id="p6b" class="flow" x1="356" y1="60" x2="428" y2="60" marker-end="url(#ar6)"/>
+            <line id="p6c" class="flow" x1="584" y1="60" x2="656" y2="60" marker-end="url(#ar6)"/>
+            <line id="p6d" class="flow" x1="812" y1="60" x2="884" y2="60" marker-end="url(#ar6)"/>
+          </g>
+          <g fill="var(--accent)">
+            <circle class="mdot" r="3.5"><animateMotion dur="1.4s" repeatCount="indefinite"><mpath href="#p6a"/></animateMotion></circle>
+            <circle class="mdot" r="3.5"><animateMotion dur="1.4s" begin=".35s" repeatCount="indefinite"><mpath href="#p6b"/></animateMotion></circle>
+            <circle class="mdot" r="3.5"><animateMotion dur="1.4s" begin=".7s" repeatCount="indefinite"><mpath href="#p6c"/></animateMotion></circle>
+            <circle class="mdot" r="3.5"><animateMotion dur="1.4s" begin="1.05s" repeatCount="indefinite"><mpath href="#p6d"/></animateMotion></circle>
+          </g>
+        </svg>
+        <div class="stepnode p" style="--d:.76s;left:-27px"><div class="ball" style="background:#1d5fe0">1</div><div class="cap">Xây dựng nội dung<br>khóa học</div></div>
+        <div class="stepnode p" style="--d:.84s;left:201px"><div class="ball" style="background:#0e9f8a">2</div><div class="cap">Triển khai &amp;<br>phân công khóa học</div></div>
+        <div class="stepnode p" style="--d:.92s;left:429px"><div class="ball" style="background:#e9a417">3</div><div class="cap">Học tập &amp; thực hành<br>trực tuyến</div></div>
+        <div class="stepnode p" style="--d:1s;left:657px"><div class="ball" style="background:#7a5af8">4</div><div class="cap">Kiểm tra &amp; đánh giá<br>kết quả</div></div>
+        <div class="stepnode p" style="--d:1.08s;left:885px"><div class="ball" style="background:#123c8f">5</div><div class="cap">Cấp chứng chỉ<br>hoàn thành</div></div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 7 — NỀN TẢNG DỮ LIỆU TẬP TRUNG ============ -->
+    <section class="slide" data-title="Nền tảng dữ liệu tập trung">
+      <div class="eyebrow a">Sản phẩm chúng tôi làm chủ</div>
+      <h2 class="a" style="--d:.08s;margin-top:10px">Nền tảng dữ liệu tập trung</h2>
+      <p class="sub a" style="--d:.15s;margin-top:8px">Số hóa tài liệu, xây dựng kho dữ liệu tập trung và cơ sở dữ liệu vector phục vụ huấn luyện, truy xuất.</p>
+
+      <div class="diagram" style="margin-top:24px;height:310px">
+        <svg viewBox="0 0 1136 310" aria-hidden="true">
+          <defs>
+            <marker id="ar7" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" fill="var(--accent)"/>
+            </marker>
+          </defs>
+          <g stroke="var(--accent)" stroke-width="2.4" fill="none">
+            <line id="p7a" class="flow" x1="252" y1="120" x2="292" y2="120" marker-end="url(#ar7)"/>
+            <line id="p7b" class="flow" x1="547" y1="120" x2="587" y2="120" marker-end="url(#ar7)"/>
+            <line id="p7c" class="flow" x1="842" y1="120" x2="882" y2="120" marker-end="url(#ar7)"/>
+          </g>
+          <g fill="var(--accent)">
+            <circle class="mdot" r="4.5"><animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#p7a"/></animateMotion></circle>
+            <circle class="mdot" r="4.5"><animateMotion dur="1.2s" begin=".4s" repeatCount="indefinite"><mpath href="#p7b"/></animateMotion></circle>
+            <circle class="mdot" r="4.5"><animateMotion dur="1.2s" begin=".8s" repeatCount="indefinite"><mpath href="#p7c"/></animateMotion></circle>
+          </g>
+        </svg>
+
+        <div class="pipe-stage a" style="--d:.2s;left:0;top:20px">
+          <div class="pipe-head" style="background:#1d5fe0"><span class="n">1</span>Số hóa tài liệu</div>
+          <div class="pipe-body">
+            Thu thập và chuyển đổi nhiều định dạng tài liệu thành dữ liệu số
+            <ul style="margin-top:8px">
+              <li>Đầu vào: PDF, Word, Excel, ảnh…</li>
+              <li>OCR — nhận dạng ký tự</li>
+              <li>Trích xuất dữ liệu &amp; siêu dữ liệu</li>
+              <li>Chuẩn hóa và làm sạch</li>
+            </ul>
+          </div>
+        </div>
+        <div class="pipe-stage a" style="--d:.35s;left:295px;top:20px">
+          <div class="pipe-head" style="background:#0e9f8a"><span class="n">2</span>Kho dữ liệu tập trung</div>
+          <div class="pipe-body">
+            Lưu trữ, quản lý và bảo mật dữ liệu tập trung, sẵn sàng sử dụng
+            <ul style="margin-top:8px">
+              <li>Lưu trữ tập trung</li>
+              <li>Quản lý phiên bản</li>
+              <li>Phân quyền, bảo mật</li>
+              <li>Sao lưu và khôi phục</li>
+            </ul>
+          </div>
+        </div>
+        <div class="pipe-stage a" style="--d:.5s;left:590px;top:20px">
+          <div class="pipe-head" style="background:#7a5af8"><span class="n">3</span>Cơ sở dữ liệu vector</div>
+          <div class="pipe-body">
+            Chuyển đổi dữ liệu thành vector để phục vụ huấn luyện và truy xuất
+            <ul style="margin-top:8px">
+              <li>Embedding &amp; vector indexing</li>
+              <li>Tìm kiếm ngữ nghĩa</li>
+              <li>Truy xuất nhanh, chính xác cao</li>
+              <li>Mở rộng linh hoạt</li>
+            </ul>
+          </div>
+        </div>
+        <div class="pipe-stage a" style="--d:.65s;left:885px;top:20px">
+          <div class="pipe-head" style="background:#123c8f"><span class="n">4</span>Ứng dụng</div>
+          <div class="pipe-body">
+            Nền tảng dữ liệu phục vụ trực tiếp các bài toán AI
+            <ul style="margin-top:8px">
+              <li>Huấn luyện AI / LLM</li>
+              <li>Trợ lý ảo thông minh</li>
+              <li>Tìm kiếm thông minh</li>
+              <li>Phân tích và báo cáo</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="benefit-row" style="margin-top:10px">
+        <div class="card p" style="--d:.8s">
+          <div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg></div>
+          <div><div class="t">Tập trung — đồng bộ</div><div class="d">Dễ dàng quản lý</div></div>
+        </div>
+        <div class="card p" style="--d:.88s">
+          <div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+          <div><div class="t">Bảo mật — an toàn</div><div class="d">Kiểm soát chặt chẽ</div></div>
+        </div>
+        <div class="card p" style="--d:.96s">
+          <div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+          <div><div class="t">Truy xuất nhanh</div><div class="d">Tiết kiệm thời gian</div></div>
+        </div>
+        <div class="card p" style="--d:1.04s">
+          <div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 15 4-6 4 4 5-8"/></svg></div>
+          <div><div class="t">Tối ưu hiệu suất</div><div class="d">Hỗ trợ ra quyết định</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 8 — TÍNH NĂNG CỐT LÕI ============ -->
+    <section class="slide" data-title="04+ tính năng cốt lõi">
+      <div class="eyebrow a">Năng lực TAPAI</div>
+      <h2 class="a" style="--d:.08s;margin-top:10px">04+ tính năng cốt lõi</h2>
+      <div style="display:flex;gap:18px;margin-top:22px">
+        <div class="featlist" style="flex:1">
+          <div class="featitem a" style="--d:.18s">
+            <div class="name"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>Giao tiếp</div>
+            <ul>
+              <li>Trao đổi bằng ngôn ngữ tự nhiên với nhân sự, theo phòng ban, vai trò và ngữ cảnh</li>
+              <li>Hỏi – đáp trên tài liệu, dữ liệu và hệ thống nội bộ · hỗ trợ voice, hình ảnh, file đính kèm…</li>
+            </ul>
+          </div>
+          <div class="featitem a" style="--d:.28s">
+            <div class="name"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a7 7 0 0 1 7 7c0 2.4-1.2 4.2-2.6 5.6-.8.8-1.4 1.9-1.4 3v.4H9v-.4c0-1.1-.6-2.2-1.4-3C6.2 13.2 5 11.4 5 9a7 7 0 0 1 7-7z"/><path d="M9 21h6"/></svg></div>Tư duy</div>
+            <ul>
+              <li>Phân tích và tổng hợp dữ liệu doanh nghiệp · so sánh, đối chiếu giữa nhiều nguồn nội bộ</li>
+              <li>Suy luận theo quy trình, quy định và logic nghiệp vụ</li>
+            </ul>
+          </div>
+          <div class="featitem a" style="--d:.38s">
+            <div class="name"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></div>Tạo sinh</div>
+            <ul>
+              <li>Tạo báo cáo, bản tổng hợp, biên bản, báo giá, báo cáo tồn kho…</li>
+              <li>Soạn hợp đồng, đề xuất, văn bản, bảng biểu và biểu mẫu theo mẫu doanh nghiệp</li>
+            </ul>
+          </div>
+          <div class="featitem a" style="--d:.48s">
+            <div class="name"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg></div>Học hỏi</div>
+            <ul>
+              <li>Cập nhật tri thức từ tài liệu và dữ liệu mới · ghi nhận lịch sử xử lý, quyết định nghiệp vụ</li>
+              <li>Học từ phản hồi, chỉnh sửa và đánh giá của người dùng</li>
+            </ul>
+          </div>
+          <div class="featitem auto a" style="--d:.58s">
+            <div class="name" style="color:var(--teal)"><div class="icobox" style="background:#e2f6f2;color:var(--teal)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16z"/><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></div>+ Tự động hóa</div>
+            <ul>
+              <li>Tự động thực hiện tác vụ trên CRM, ERP, HRM, Kho · tạo hoặc cập nhật bản ghi theo yêu cầu</li>
+              <li>Tự động lập báo cáo, nhắc việc, kiểm tra và đối soát</li>
+            </ul>
+          </div>
+        </div>
+        <div class="sidebadge a" style="--d:.66s;width:170px;flex:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="width:34px;height:34px"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/></svg>
+          Hoàn toàn nằm trong ngữ cảnh &amp; tri thức doanh nghiệp
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 9 — TỔNG QUAN GIẢI PHÁP (FLOW) ============ -->
+    <section class="slide" data-title="Tổng quan giải pháp">
+      <div class="eyebrow a">Giải pháp</div>
+      <h2 class="a" style="--d:.08s;margin-top:10px">Tổng quan giải pháp</h2>
+      <p class="sub a" style="--d:.15s;margin-top:8px">Một vòng khép kín: câu trả lời được tạo ra từ tri thức nội bộ — và mỗi lượt sử dụng lại bồi đắp thêm tri thức.</p>
+
+      <div class="diagram" style="margin-top:40px;height:400px">
+        <svg viewBox="0 0 1136 400" aria-hidden="true">
+          <defs>
+            <marker id="ar9" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" fill="var(--accent)"/>
+            </marker>
+            <marker id="ar9g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" fill="#9db4d8"/>
+            </marker>
+          </defs>
+          <g stroke="var(--accent)" stroke-width="2.2" fill="none">
+            <line id="p9a" class="flow" x1="120" y1="210" x2="172" y2="210" marker-end="url(#ar9)"/>
+            <line id="p9b" class="flow" x1="316" y1="210" x2="368" y2="210" marker-end="url(#ar9)"/>
+            <line id="p9c" class="flow" x1="512" y1="210" x2="564" y2="210" marker-end="url(#ar9)"/>
+            <line id="p9d" class="flow" x1="796" y1="210" x2="848" y2="210" marker-end="url(#ar9)"/>
+            <line id="p9e" class="flow" x1="972" y1="210" x2="1006" y2="210" marker-end="url(#ar9)"/>
+          </g>
+          <path id="p9f" class="flow" d="M1056 178 L1056 60 L680 60 L680 96" fill="none" stroke="#9db4d8" stroke-width="2" marker-end="url(#ar9g)"/>
+          <text x="880" y="48" font-size="11.5" fill="var(--muted)" font-family="'IBM Plex Mono',monospace" letter-spacing="1">VÒNG LẶP CẬP NHẬT TRI THỨC</text>
+          <g fill="var(--accent)">
+            <circle class="mdot" r="4.5"><animateMotion dur="1.3s" repeatCount="indefinite"><mpath href="#p9a"/></animateMotion></circle>
+            <circle class="mdot" r="4.5"><animateMotion dur="1.3s" begin=".3s" repeatCount="indefinite"><mpath href="#p9b"/></animateMotion></circle>
+            <circle class="mdot" r="4.5"><animateMotion dur="1.3s" begin=".6s" repeatCount="indefinite"><mpath href="#p9c"/></animateMotion></circle>
+            <circle class="mdot" r="4.5"><animateMotion dur="1.3s" begin=".9s" repeatCount="indefinite"><mpath href="#p9d"/></animateMotion></circle>
+            <circle class="mdot" r="4" fill="#7a91b8"><animateMotion dur="3.4s" repeatCount="indefinite"><mpath href="#p9f"/></animateMotion></circle>
+          </g>
+        </svg>
+
+        <div class="node p" style="--d:.2s;left:20px;top:180px;width:100px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" style="width:22px;height:22px;margin-bottom:4px"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <div class="t">Người dùng</div>
+        </div>
+        <div class="node p" style="--d:.3s;left:176px;top:183px;width:140px">
+          <div class="t">Giao tiếp</div>
+          <div class="d">Câu hỏi, yêu cầu nghiệp vụ</div>
+        </div>
+        <div class="node hero p pulse" style="--d:.4s;left:372px;top:180px;width:140px">
+          <div class="t" style="font-size:18px;letter-spacing:.05em">TAPAI</div>
+          <div class="d">Trợ lý AI</div>
+        </div>
+        <div class="node soft p" style="--d:.5s;left:568px;top:100px;width:224px;padding:14px">
+          <div class="t" style="color:var(--accent-deep)">Tri thức nội bộ</div>
+          <div style="display:flex;flex-direction:column;gap:7px;margin-top:10px">
+            <div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px;font-size:11.5px;font-weight:600">Siêu dữ liệu</div>
+            <div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px;font-size:11.5px;font-weight:600">Truy xuất thông tin<br>&amp; sử dụng công cụ</div>
+            <div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px;font-size:11.5px;font-weight:600">Tích hợp đa hệ thống</div>
+          </div>
+        </div>
+        <div class="node p" style="--d:.6s;left:852px;top:183px;width:116px">
+          <div class="t">Tạo sinh</div>
+          <div class="d">Câu trả lời, báo cáo, tác vụ</div>
+        </div>
+        <div class="node warm p" style="--d:.7s;left:1010px;top:183px;width:110px">
+          <div class="t">Cập nhật<br>tri thức</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 10 — TỔNG QUAN GIẢI PHÁP (KIẾN TRÚC LỚP) ============ -->
+    <section class="slide" data-title="Tổng quan giải pháp — các lớp">
+      <div class="eyebrow a">Giải pháp</div>
+      <h2 class="a" style="--d:.08s;margin-top:10px">Tổng quan giải pháp — các lớp xử lý</h2>
+
+      <div class="diagram" style="margin-top:18px;height:470px">
+        <svg viewBox="0 0 1136 470" aria-hidden="true">
+          <defs>
+            <marker id="ar10" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" fill="#9db4d8"/>
+            </marker>
+          </defs>
+          <g stroke="#9db4d8" stroke-width="1.8" fill="none">
+            <line id="pAa" class="flow" x1="96"  y1="235" x2="132" y2="235" marker-end="url(#ar10)"/>
+            <line id="pAb" class="flow" x1="292" y1="235" x2="328" y2="235" marker-end="url(#ar10)"/>
+            <line id="pAc" class="flow" x1="536" y1="235" x2="572" y2="235" marker-end="url(#ar10)"/>
+            <!-- LLM to tools & data -->
+            <path id="pAd" class="flow" d="M700 208 C 740 170, 750 150, 788 128" marker-end="url(#ar10)"/>
+            <path id="pAe" class="flow" d="M700 262 C 740 300, 750 320, 788 342" marker-end="url(#ar10)"/>
+            <!-- integration up to LLM -->
+            <path id="pAf" class="flow" d="M400 388 C 500 388, 590 300, 622 262" marker-end="url(#ar10)"/>
+            <!-- data layer to integration -->
+            <path id="pAg" class="flow" d="M900 412 C 800 445, 500 440, 402 414" marker-end="url(#ar10)"/>
+            <!-- tools/data to security -->
+            <line id="pAh" class="flow" x1="1032" y1="128" x2="1064" y2="128" marker-end="url(#ar10)"/>
+            <line id="pAi" class="flow" x1="1032" y1="368" x2="1064" y2="368" marker-end="url(#ar10)"/>
+            <!-- feedback to learning -->
+            <path id="pAj" class="flow" d="M1096 96 L1096 40 L520 40 L520 24" marker-end="url(#ar10)"/>
+            <path id="pAk" class="flow" d="M370 12 C 200 12, 130 90, 214 205" marker-end="url(#ar10)"/>
+          </g>
+          <text x="716" y="156" font-size="10" fill="var(--red)" font-family="'IBM Plex Mono',monospace" transform="rotate(-38 716 156)">NGHIỆP VỤ</text>
+          <text x="714" y="322" font-size="10" fill="var(--red)" font-family="'IBM Plex Mono',monospace" transform="rotate(38 714 322)">DỮ LIỆU</text>
+          <g fill="var(--accent)">
+            <circle class="mdot" r="3.5"><animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#pAa"/></animateMotion></circle>
+            <circle class="mdot" r="3.5"><animateMotion dur="1.2s" begin=".3s" repeatCount="indefinite"><mpath href="#pAb"/></animateMotion></circle>
+            <circle class="mdot" r="3.5"><animateMotion dur="1.2s" begin=".6s" repeatCount="indefinite"><mpath href="#pAc"/></animateMotion></circle>
+            <circle class="mdot" r="3.5"><animateMotion dur="1.6s" begin=".2s" repeatCount="indefinite"><mpath href="#pAd"/></animateMotion></circle>
+            <circle class="mdot" r="3.5"><animateMotion dur="1.6s" begin=".9s" repeatCount="indefinite"><mpath href="#pAe"/></animateMotion></circle>
+            <circle class="mdot" r="3.5" fill="#0e9f8a"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#pAf"/></animateMotion></circle>
+            <circle class="mdot" r="3.5" fill="#0e9f8a"><animateMotion dur="2.8s" begin=".5s" repeatCount="indefinite"><mpath href="#pAg"/></animateMotion></circle>
+            <circle class="mdot" r="3.5" fill="#7a91b8"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#pAj"/></animateMotion></circle>
+          </g>
+        </svg>
+
+        <div class="node hero p" style="--d:.15s;left:0;top:210px;width:96px;padding:12px 10px">
+          <div class="t">Người dùng</div>
+        </div>
+        <div class="node p" style="--d:.25s;left:136px;top:196px;width:156px">
+          <div class="t">Lớp nhập liệu</div>
+          <div class="d">Chat Agent · mở rộng: voice, hình ảnh, lịch trình tự động, bot tích hợp ngoài</div>
+        </div>
+        <div class="node p" style="--d:.35s;left:332px;top:196px;width:204px">
+          <div class="t">Lớp điều phối AI</div>
+          <div class="d">AI Gateway / Agent Orchestrator — xác thực, kiểm duyệt, phân loại, định kiểu bối cảnh</div>
+        </div>
+        <div class="node hero p pulse" style="--d:.45s;left:576px;top:206px;width:124px">
+          <div class="t">LLM</div>
+          <div class="d">Bộ não</div>
+        </div>
+
+        <div class="node soft p" style="--d:.55s;left:792px;top:64px;width:240px;padding:12px">
+          <div class="t" style="color:var(--accent-deep)">Lớp siêu công cụ — Smart Tool</div>
+          <div class="d" style="margin-top:6px">Bộ công cụ phục vụ quản trị: Kinh doanh · Nhân sự · Vận hành · CNTT · Báo cáo &amp; Thống kê · Lãnh đạo</div>
+        </div>
+        <div class="node warm p" style="--d:.65s;left:792px;top:318px;width:240px;padding:12px">
+          <div class="t">Lớp siêu dữ liệu — Big Data · Tri thức</div>
+          <div class="d" style="margin-top:6px">Dữ liệu thông minh: mã hóa, gắn nhãn, cấu trúc hóa, cấu hình…</div>
+        </div>
+        <div class="node warm p" style="--d:.75s;left:190px;top:352px;width:212px;padding:12px">
+          <div class="t">Lớp tích hợp hệ thống Tân Phát</div>
+          <div class="d" style="margin-top:6px">HRM · CRM · Kinh doanh · Kế toán · Marketing · Website · Kho · IT · CSKH · Tài liệu tổng hợp</div>
+        </div>
+        <div class="node p" style="--d:.85s;left:1068px;top:96px;width:60px;padding:10px 6px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" style="width:20px;height:20px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <div class="d" style="font-size:9.5px">Bảo mật thứ cấp</div>
+        </div>
+        <div class="node p" style="--d:.85s;left:1068px;top:336px;width:60px;padding:10px 6px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" style="width:20px;height:20px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <div class="d" style="font-size:9.5px">Xác thực quyền hạn</div>
+        </div>
+        <div class="node soft p" style="--d:.95s;left:374px;top:0;width:300px;padding:9px 12px">
+          <div class="t" style="color:var(--accent-deep)">Lớp học hỏi &amp; kinh nghiệm AI</div>
+          <div class="d">Cập nhật tri thức, kinh nghiệm vận hành, lịch sử quyết định</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 11 — KIẾN TRÚC KỸ THUẬT ============ -->
+    <section class="slide" data-title="Kiến trúc kỹ thuật">
+      <div class="eyebrow a">Giải pháp</div>
+      <h2 class="a" style="--d:.08s;margin-top:10px">Kiến trúc kỹ thuật</h2>
+
+      <div style="display:flex;gap:16px;margin-top:18px;height:480px">
+        <!-- users -->
+        <div class="a" style="--d:.15s;width:120px;flex:none;border:1px solid var(--line);border-radius:14px;background:#fafcff;
+             display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:14px;text-align:center">
+          <div class="small" style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em">NGƯỜI DÙNG</div>
+          <div><div class="icobox" style="margin:0 auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div><div class="small" style="margin-top:6px">Nhân viên<br>các phòng ban</div></div>
+          <div><div class="icobox" style="margin:0 auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 22h8M12 18v4"/></svg></div><div class="small" style="margin-top:6px">Web browser</div></div>
+          <div><div class="icobox" style="margin:0 auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></div><div class="small" style="margin-top:6px">Mobile<br>(tương lai)</div></div>
+        </div>
+
+        <!-- platform -->
+        <div class="a" style="--d:.25s;flex:1;border:1.5px solid var(--accent);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;background:#fff">
+          <div style="text-align:center;font-weight:800;font-size:13px;letter-spacing:.12em;color:var(--accent-deep)">TAPAI PLATFORM — ON-PREMISE</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+            <div class="card p" style="--d:.35s;padding:11px 12px;background:#f5f0ff;border-color:#ddd0f5">
+              <div style="font-size:11px;font-weight:700;color:#6941c6">GIAO DIỆN &amp; TRẢI NGHIỆM</div>
+              <div class="small" style="font-size:11px;margin-top:5px">Web Chat — giao diện hội thoại</div>
+            </div>
+            <div class="card p" style="--d:.42s;padding:11px 12px;background:#fdefef;border-color:#f2caca">
+              <div style="font-size:11px;font-weight:700;color:#b42318">XÁC THỰC &amp; PHÂN QUYỀN</div>
+              <div class="small" style="font-size:11px;margin-top:5px">SSO / OAuth2 · phân quyền theo vai trò (RBAC)</div>
+            </div>
+            <div class="card p" style="--d:.49s;padding:11px 12px;background:#fdf3df;border-color:#f0d9a4">
+              <div style="font-size:11px;font-weight:700;color:#b47c12">AI AGENT LAYER</div>
+              <div class="small" style="font-size:11px;margin-top:5px">Điều phối, gọi công cụ (tool-calling) · guardrails &amp; kiểm soát truy xuất</div>
+            </div>
+            <div class="card p" style="--d:.56s;padding:11px 12px;background:var(--accent-soft);border-color:#c8d9f5">
+              <div style="font-size:11px;font-weight:700;color:var(--accent-deep)">LLM — MÔ HÌNH NGÔN NGỮ</div>
+              <div class="small" style="font-size:11px;margin-top:5px">Tự host hoặc API: DeepSeek · Gemini · OpenAI — tùy chọn, có thể thay thế</div>
+            </div>
+          </div>
+          <div class="card p" style="--d:.63s;padding:11px 12px;background:#eefaf4;border-color:#c3e9d4;display:flex;gap:24px">
+            <div style="flex:1"><div style="font-size:11px;font-weight:700;color:#067647">RAG &amp; TRI THỨC</div>
+              <div class="small" style="font-size:11px;margin-top:4px">Retrieval Augmented Generation — trả lời từ tài liệu, đúng ngữ cảnh, kiểm chứng được nguồn</div></div>
+            <div style="flex:1"><div style="font-size:11px;font-weight:700;color:#067647">KHO TÀI LIỆU</div>
+              <div class="small" style="font-size:11px;margin-top:4px">Quy trình · SOP · hợp đồng · catalogue sản phẩm</div></div>
+          </div>
+          <div class="card p" style="--d:.7s;padding:11px 12px">
+            <div style="font-size:11px;font-weight:700;color:var(--accent-deep)">NỀN TẢNG &amp; DỊCH VỤ HỆ THỐNG</div>
+            <div class="small" style="font-size:11px;margin-top:4px">API Gateway · Service Layer (microservices) · Cache (Redis) · Queue/Broker (RabbitMQ, Kafka) · Search (Elasticsearch) · File Storage (MinIO, NAS)</div>
+          </div>
+          <div class="card p" style="--d:.77s;padding:11px 12px">
+            <div style="font-size:11px;font-weight:700;color:var(--accent-deep)">HẠ TẦNG — ON-PREMISE</div>
+            <div class="small" style="font-size:11px;margin-top:4px">Compute (VM / bare-metal) · Container (Docker, K8s) · Network (LAN, firewall) · Monitoring (Prometheus, Grafana) · Logging (ELK, Loki) · Backup</div>
+          </div>
+          <div class="card p" style="--d:.84s;padding:11px 12px;background:#fafcff;border-style:dashed">
+            <div style="font-size:11px;font-weight:700;color:var(--accent-deep)">HỆ THỐNG NGHIỆP VỤ — ENTERPRISE SYSTEMS</div>
+            <div class="small" style="font-size:11px;margin-top:4px">ERP · CRM · HRM · Tài chính &amp; Kế toán · Kho — kết nối hai chiều với nền tảng</div>
+          </div>
+        </div>
+
+        <!-- right rails -->
+        <div style="width:210px;flex:none;display:flex;flex-direction:column;gap:12px">
+          <div class="card a" style="--d:.5s;padding:13px 15px;background:#fdf3df;border-color:#f0d9a4;flex:1">
+            <div style="font-size:11px;font-weight:700;color:#b47c12;letter-spacing:.08em">TÍCH HỢP &amp; KẾT NỐI</div>
+            <ul style="list-style:none;font-size:11px;color:var(--muted);line-height:1.5;margin-top:7px">
+              <li>· SSO / LDAP / AD — đồng bộ người dùng</li>
+              <li>· Email / SMTP — thông báo hệ thống</li>
+              <li>· Ứng dụng nội bộ: ERP, CRM, HRM…</li>
+              <li>· API / Webhook — tích hợp hệ thống</li>
+            </ul>
+          </div>
+          <div class="card a" style="--d:.6s;padding:13px 15px;background:var(--accent-soft);border-color:#c8d9f5;flex:1">
+            <div style="font-size:11px;font-weight:700;color:var(--accent-deep);letter-spacing:.08em">DỮ LIỆU &amp; TRI THỨC</div>
+            <ul style="list-style:none;font-size:11px;color:var(--muted);line-height:1.5;margin-top:7px">
+              <li>· CSDL quan hệ — PostgreSQL / MySQL</li>
+              <li>· Vector Database — Milvus / pgvector</li>
+              <li>· Document Store — MongoDB / S3 / NAS</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDES 12–16 — NGHIỆP VỤ ============ -->
+    <section class="slide role" data-title="Nghiệp vụ — Ban lãnh đạo">
+      <div class="eyebrow a">Đáp ứng nhu cầu nghiệp vụ</div>
+      <h2 class="a" style="--d:.08s;margin-top:10px">Đáp ứng nhu cầu nghiệp vụ / <span class="alt">Ban lãnh đạo</span></h2>
+      <div class="diagram" style="position:absolute;inset:170px 72px 84px 72px">
+        <svg viewBox="0 0 1136 460" aria-hidden="true">
+          <defs><marker id="arR1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>
+          <line id="pR1a" class="flow" x1="256" y1="200" x2="322" y2="200" stroke="var(--accent)" stroke-width="2.2" fill="none" marker-end="url(#arR1)"/>
+          <path id="pR1b" class="flow" d="M506 200 C 560 200, 570 200, 602 200" stroke="var(--accent)" stroke-width="2.2" fill="none" marker-end="url(#arR1)"/>
+          <g fill="var(--accent)">
+            <circle class="mdot" r="4"><animateMotion dur="1.4s" repeatCount="indefinite"><mpath href="#pR1a"/></animateMotion></circle>
+            <circle class="mdot" r="4"><animateMotion dur="1.4s" begin=".5s" repeatCount="indefinite"><mpath href="#pR1b"/></animateMotion></circle>
+          </g>
+        </svg>
+        <div class="role-left a" style="--d:.18s;top:130px">
+          <div class="t">Đối tượng</div>
+          <ul><li>Lãnh đạo</li><li>Quản lý cấp cao</li></ul>
+        </div>
+        <div class="role-core pulse p" style="--d:.3s;top:158px">TAPAI<span class="cp">AI ASSISTANT</span></div>
+        <div class="role-tasks" style="top:0">
+          <div class="taskrow a" style="--d:.4s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 13h3v5H7zM14 8h3v10h-3z"/></svg></div>Hỏi nhanh doanh thu, chi phí, công nợ, tồn kho</div>
+          <div class="taskrow a" style="--d:.48s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>Tổng hợp tình hình kinh doanh toàn công ty</div>
+          <div class="taskrow a" style="--d:.56s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></div>So sánh KPI, kế hoạch, cùng kỳ</div>
+          <div class="taskrow a" style="--d:.64s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg></div>Phát hiện xu hướng và chỉ số bất thường</div>
+          <div class="taskrow a" style="--d:.72s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg></div>Theo dõi hợp đồng, thanh toán, công nợ</div>
+          <div class="taskrow a" style="--d:.8s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div>Tạo báo cáo điều hành và nội dung họp</div>
+          <div class="taskrow a" style="--d:.88s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>Phân tích hiệu quả theo phòng ban, khu vực</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide role" data-title="Nghiệp vụ — Bộ phận kinh doanh">
+      <div class="eyebrow a">Đáp ứng nhu cầu nghiệp vụ</div>
+      <h2 class="a" style="--d:.08s;margin-top:10px">Đáp ứng nhu cầu nghiệp vụ / <span class="alt">Bộ phận kinh doanh</span></h2>
+      <div class="diagram" style="position:absolute;inset:170px 72px 84px 72px">
+        <svg viewBox="0 0 1136 460" aria-hidden="true">
+          <defs><marker id="arR2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>
+          <line id="pR2a" class="flow" x1="256" y1="200" x2="322" y2="200" stroke="var(--accent)" stroke-width="2.2" fill="none" marker-end="url(#arR2)"/>
+          <line id="pR2b" class="flow" x1="506" y1="200" x2="602" y2="200" stroke="var(--accent)" stroke-width="2.2" fill="none" marker-end="url(#arR2)"/>
+          <g fill="var(--accent)">
+            <circle class="mdot" r="4"><animateMotion dur="1.4s" repeatCount="indefinite"><mpath href="#pR2a"/></animateMotion></circle>
+            <circle class="mdot" r="4"><animateMotion dur="1.4s" begin=".5s" repeatCount="indefinite"><mpath href="#pR2b"/></animateMotion></circle>
+          </g>
+        </svg>
+        <div class="role-left a" style="--d:.18s;top:96px">
+          <div class="t">Đối tượng</div>
+          <ul><li>GĐ Kinh doanh</li><li>Chuyên viên kinh doanh</li><li>Chuyên viên quản lý kho</li><li>Cộng tác viên</li><li>Các công ty thành viên</li></ul>
+        </div>
+        <div class="role-core pulse p" style="--d:.3s;top:158px">TAPAI<span class="cp">AI ASSISTANT</span></div>
+        <div class="role-tasks" style="top:0">
+          <div class="taskrow a" style="--d:.4s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h.01M11 8h6M7 12h.01M11 12h6M7 16h.01M11 16h6"/></svg></div>Tra cứu thông tin khách hàng từ CRM</div>
+          <div class="taskrow a" style="--d:.48s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div>Tra cứu lịch sử giao dịch, báo giá &amp; hợp đồng của khách hàng</div>
+          <div class="taskrow a" style="--d:.56s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></div>Kiểm tra giá bán hiện hành của sản phẩm</div>
+          <div class="taskrow a" style="--d:.64s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg></div>Kiểm tra tồn kho trước khi tư vấn hoặc báo giá</div>
+          <div class="taskrow a" style="--d:.72s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div>Lập báo giá theo sản phẩm, số lượng và chính sách giá</div>
+          <div class="taskrow a" style="--d:.8s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg></div>Tạo báo giá theo mẫu chuẩn của doanh nghiệp</div>
+          <div class="taskrow a" style="--d:.88s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>Tra cứu chính sách bán hàng, chiết khấu và các quy định</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide role" data-title="Nghiệp vụ — Bộ phận nhân sự">
+      <div class="eyebrow a">Đáp ứng nhu cầu nghiệp vụ</div>
+      <h2 class="a" style="--d:.08s;margin-top:10px">Đáp ứng nhu cầu nghiệp vụ / <span class="alt">Bộ phận nhân sự</span></h2>
+      <div class="diagram" style="position:absolute;inset:170px 72px 84px 72px">
+        <svg viewBox="0 0 1136 460" aria-hidden="true">
+          <defs><marker id="arR3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>
+          <line id="pR3a" class="flow" x1="256" y1="200" x2="322" y2="200" stroke="var(--accent)" stroke-width="2.2" fill="none" marker-end="url(#arR3)"/>
+          <line id="pR3b" class="flow" x1="506" y1="200" x2="602" y2="200" stroke="var(--accent)" stroke-width="2.2" fill="none" marker-end="url(#arR3)"/>
+          <g fill="var(--accent)">
+            <circle class="mdot" r="4"><animateMotion dur="1.4s" repeatCount="indefinite"><mpath href="#pR3a"/></animateMotion></circle>
+            <circle class="mdot" r="4"><animateMotion dur="1.4s" begin=".5s" repeatCount="indefinite"><mpath href="#pR3b"/></animateMotion></circle>
+          </g>
+        </svg>
+        <div class="role-left a" style="--d:.18s;top:104px">
+          <div class="t">Đối tượng</div>
+          <ul><li>GĐ Nhân sự</li><li>Chuyên viên quản lý NS</li><li>Chuyên viên hành chính</li><li>Cộng tác viên</li><li>Các công ty thành viên</li></ul>
+        </div>
+        <div class="role-core pulse p" style="--d:.3s;top:158px">TAPAI<span class="cp">AI ASSISTANT</span></div>
+        <div class="role-tasks" style="top:22px">
+          <div class="taskrow a" style="--d:.4s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></div>Tìm nhanh quy chế, chính sách và quy trình nhân sự</div>
+          <div class="taskrow a" style="--d:.48s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>Tra cứu hồ sơ nhân sự theo quyền truy cập</div>
+          <div class="taskrow a" style="--d:.56s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg></div>Cập nhật trạng thái tuyển dụng, JD và tổng hợp ứng viên</div>
+          <div class="taskrow a" style="--d:.64s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>Cập nhật, theo dõi trạng thái / vòng đời nhân sự</div>
+          <div class="taskrow a" style="--d:.72s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 13h3v5H7zM14 8h3v10h-3z"/></svg></div>Lập báo cáo và tổng hợp biến động nhân sự</div>
+          <div class="taskrow a" style="--d:.8s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg></div>Phân tích dữ liệu HRM phục vụ quản trị</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide role" data-title="Nghiệp vụ — Bộ phận vận hành">
+      <div class="eyebrow a">Đáp ứng nhu cầu nghiệp vụ</div>
+      <h2 class="a" style="--d:.08s;margin-top:10px">Đáp ứng nhu cầu nghiệp vụ / <span class="alt">Bộ phận vận hành</span></h2>
+      <div class="diagram" style="position:absolute;inset:170px 72px 84px 72px">
+        <svg viewBox="0 0 1136 460" aria-hidden="true">
+          <defs><marker id="arR4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>
+          <line id="pR4a" class="flow" x1="256" y1="200" x2="322" y2="200" stroke="var(--accent)" stroke-width="2.2" fill="none" marker-end="url(#arR4)"/>
+          <line id="pR4b" class="flow" x1="506" y1="200" x2="602" y2="200" stroke="var(--accent)" stroke-width="2.2" fill="none" marker-end="url(#arR4)"/>
+          <g fill="var(--accent)">
+            <circle class="mdot" r="4"><animateMotion dur="1.4s" repeatCount="indefinite"><mpath href="#pR4a"/></animateMotion></circle>
+            <circle class="mdot" r="4"><animateMotion dur="1.4s" begin=".5s" repeatCount="indefinite"><mpath href="#pR4b"/></animateMotion></circle>
+          </g>
+        </svg>
+        <div class="role-left a" style="--d:.18s;top:88px">
+          <div class="t">Đối tượng</div>
+          <ul><li>GĐ Vận hành</li><li>Chuyên viên vận hành</li><li>Chuyên viên hành chính</li><li>Kế toán viên</li><li>Cộng tác viên</li><li>Các công ty thành viên</li></ul>
+        </div>
+        <div class="role-core pulse p" style="--d:.3s;top:158px">TAPAI<span class="cp">AI ASSISTANT</span></div>
+        <div class="role-tasks" style="top:46px">
+          <div class="taskrow a" style="--d:.4s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg></div>Kiểm tra nhập – xuất – tồn và cảnh báo thiếu hàng</div>
+          <div class="taskrow a" style="--d:.48s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div>Theo dõi đơn hàng, hợp đồng và giao hàng</div>
+          <div class="taskrow a" style="--d:.56s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>Giám sát công việc và theo dõi tác vụ của các phòng ban</div>
+          <div class="taskrow a" style="--d:.64s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M8 21H3v-5M21 3l-7 7M3 21l7-7"/></svg></div>Đối chiếu dữ liệu giữa các hệ thống</div>
+          <div class="taskrow a" style="--d:.72s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 13h3v5H7zM14 8h3v10h-3z"/></svg></div>Truy xuất, lập báo cáo hiện trạng vận hành doanh nghiệp</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide role" data-title="Nghiệp vụ — Bộ phận công nghệ">
+      <div class="eyebrow a">Đáp ứng nhu cầu nghiệp vụ</div>
+      <h2 class="a" style="--d:.08s;margin-top:10px">Đáp ứng nhu cầu nghiệp vụ / <span class="alt">Bộ phận công nghệ</span></h2>
+      <div class="diagram" style="position:absolute;inset:170px 72px 84px 72px">
+        <svg viewBox="0 0 1136 460" aria-hidden="true">
+          <defs><marker id="arR5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>
+          <line id="pR5a" class="flow" x1="256" y1="200" x2="322" y2="200" stroke="var(--accent)" stroke-width="2.2" fill="none" marker-end="url(#arR5)"/>
+          <line id="pR5b" class="flow" x1="506" y1="200" x2="602" y2="200" stroke="var(--accent)" stroke-width="2.2" fill="none" marker-end="url(#arR5)"/>
+          <g fill="var(--accent)">
+            <circle class="mdot" r="4"><animateMotion dur="1.4s" repeatCount="indefinite"><mpath href="#pR5a"/></animateMotion></circle>
+            <circle class="mdot" r="4"><animateMotion dur="1.4s" begin=".5s" repeatCount="indefinite"><mpath href="#pR5b"/></animateMotion></circle>
+          </g>
+        </svg>
+        <div class="role-left a" style="--d:.18s;top:104px">
+          <div class="t">Đối tượng</div>
+          <ul><li>GĐ Công nghệ</li><li>Chuyên viên IT</li><li>Chuyên viên kỹ thuật</li><li>Cộng tác viên</li><li>Các công ty thành viên</li></ul>
+        </div>
+        <div class="role-core pulse p" style="--d:.3s;top:158px">TAPAI<span class="cp">AI ASSISTANT</span></div>
+        <div class="role-tasks" style="top:22px">
+          <div class="taskrow a" style="--d:.4s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>Tra cứu tài liệu kỹ thuật và kiến trúc hệ thống</div>
+          <div class="taskrow a" style="--d:.48s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></div>Tổng hợp log và thông tin sự cố</div>
+          <div class="taskrow a" style="--d:.56s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>Quản lý trạng thái ticket / checklist xử lý sự cố</div>
+          <div class="taskrow a" style="--d:.64s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>Tổng hợp thay đổi và lịch sử hệ thống</div>
+          <div class="taskrow a" style="--d:.72s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg></div>Cấu hình quyền hạn &amp; vai trò người dùng TAPAI</div>
+          <div class="taskrow a" style="--d:.8s"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>Thiết lập bảo mật &amp; các tính năng của TAPAI</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 17 — LỢI THẾ ============ -->
+    <section class="slide" data-title="Lợi thế sở hữu AI nội bộ">
+      <div class="eyebrow a">Giá trị dài hạn</div>
+      <h2 class="a" style="--d:.08s;margin-top:10px">Lợi thế sở hữu AI nội bộ</h2>
+      <div class="advgrid" style="margin-top:22px">
+        <div class="card a" style="--d:.18s">
+          <div class="hd"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></svg></div>Làm chủ dữ liệu</div>
+          <ul><li>Dữ liệu, tri thức và lịch sử tương tác hoàn toàn thuộc hệ thống doanh nghiệp</li><li>Bảo mật dữ liệu DN</li><li>Hạn chế phụ thuộc nền tảng AI công cộng</li></ul>
+        </div>
+        <div class="card a" style="--d:.26s">
+          <div class="hd"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>Định quyền truy cập</div>
+          <ul><li>Phân quyền theo phòng ban, chức vụ, loại dữ liệu</li><li>AI chỉ trả lời trong đúng phạm vi được phép</li><li>Kiểm soát chặt dữ liệu nhạy cảm: khách hàng, hợp đồng, lương, công nợ</li></ul>
+        </div>
+        <div class="card a" style="--d:.34s">
+          <div class="hd"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg></div>Tổng hợp tri thức</div>
+          <ul><li>Kết nối dữ liệu từ CRM, HRM, Kho, Website, tài liệu nội bộ</li><li>Biến dữ liệu phân tán thành một kho tri thức thống nhất</li><li>Giảm phụ thuộc tri thức nằm rời rạc trong từng cá nhân, phòng ban</li></ul>
+        </div>
+        <div class="card a" style="--d:.42s">
+          <div class="hd"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>Cá nhân hóa</div>
+          <ul><li>Xây dựng bộ công cụ, câu lệnh nhanh và quy trình riêng cho từng phòng ban</li><li>AI hiểu vai trò, nghiệp vụ và bối cảnh của từng người dùng</li></ul>
+        </div>
+        <div class="card a" style="--d:.5s">
+          <div class="hd"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 15 4-6 4 4 5-8"/></svg></div>Thúc đẩy hiệu suất</div>
+          <ul><li>Giảm thời gian tra cứu, tổng hợp, báo cáo và xử lý công việc lặp lại</li><li>Hỗ trợ nhân sự ra quyết định nhanh hơn trên dữ liệu thực tế</li></ul>
+        </div>
+        <div class="card a" style="--d:.58s">
+          <div class="hd"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></div>Cập nhật real-time</div>
+          <ul><li>Thông tin doanh nghiệp — kinh doanh, tồn kho, khách hàng, hợp đồng — luôn bám sát trạng thái hiện tại</li><li>Giảm rủi ro dùng tài liệu cũ hoặc dữ liệu lỗi thời</li></ul>
+        </div>
+        <div class="card a" style="--d:.66s">
+          <div class="hd"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8.5 10h5a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h5"/></svg></div>Tối ưu chi phí</div>
+          <ul><li>Giảm nhu cầu dùng nhiều công cụ AI rời rạc</li><li>Một nền tảng AI tái sử dụng cho nhiều phòng ban, nhiều nghiệp vụ</li><li>Không phụ thuộc chi phí các nền tảng AI đắt đỏ</li></ul>
+        </div>
+        <div class="card a" style="--d:.74s">
+          <div class="hd"><div class="icobox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>Doanh nghiệp AI</div>
+          <ul><li>Tri thức, quy trình và kinh nghiệm vận hành trở thành tài sản số tích lũy lâu dài</li><li>Hình thành thói quen và hình ảnh doanh nghiệp hiện đại</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 18 — LỘ TRÌNH ============ -->
+    <section class="slide" data-title="Lộ trình triển khai">
+      <div class="eyebrow a">Kế hoạch</div>
+      <h2 class="a" style="--d:.08s;margin-top:10px">Lộ trình triển khai</h2>
+      <p class="sub a" style="--d:.15s;margin-top:8px">Chia thành <b style="color:var(--accent)">5 hợp đồng độc lập</b> — làm tới đâu chắc tới đó, giảm rủi ro đầu tư.
+      Đầu vào: hiện trạng hệ thống CNTT và dữ liệu doanh nghiệp của Tân Phát.</p>
+
+      <div class="road" style="margin-top:16px">
+        <svg viewBox="0 0 1136 430" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">
+          <defs>
+            <marker id="ar18" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" fill="var(--accent)"/>
+            </marker>
+          </defs>
+          <path id="p18" class="draw" style="--d:.25s" d="M40 215 H 1080" stroke="var(--line)" stroke-width="4" fill="none" pathLength="1"/>
+          <path id="p18f" class="flow" d="M40 215 H 1064" stroke="var(--accent)" stroke-width="2" fill="none" marker-end="url(#ar18)"/>
+          <g fill="var(--accent)">
+            <circle class="mdot" r="5"><animateMotion dur="5s" repeatCount="indefinite"><mpath href="#p18f"/></animateMotion></circle>
+          </g>
+        </svg>
+        <div class="roadball p" style="--d:.35s;left:85px;top:204px"></div>
+        <div class="roadball p" style="--d:.5s;left:315px;top:204px;border-color:#0e9f8a"></div>
+        <div class="roadball p" style="--d:.65s;left:545px;top:204px;border-color:#e9a417"></div>
+        <div class="roadball p" style="--d:.8s;left:775px;top:204px;border-color:#7a5af8"></div>
+        <div class="roadball p" style="--d:.95s;left:1005px;top:204px;border-color:#123c8f"></div>
+
+        <div class="roaditem a" style="--d:.4s;left:0;top:52px">
+          <div class="hd-tag">HĐ 01</div><div class="ph">Phase 1 · Nền tảng</div>
+          <div class="nm">Khảo sát &amp; tư vấn</div>
+          <div class="dt">Đánh giá hiện trạng CNTT và dữ liệu · bản đồ dữ liệu, danh mục use case ưu tiên · khuyến nghị lộ trình</div>
+        </div>
+        <div class="roaditem a" style="--d:.55s;left:230px;top:250px">
+          <div class="hd-tag" style="color:#0e9f8a">HĐ 02</div><div class="ph">Phase 1 · Nền tảng</div>
+          <div class="nm">Số hóa &amp; kho dữ liệu tập trung</div>
+          <div class="dt">Số hóa tài liệu, quy trình, catalogue · kho dữ liệu hợp nhất (vector + cấu trúc) · chuẩn hóa nguồn để AI truy vấn</div>
+        </div>
+        <div class="roaditem a" style="--d:.7s;left:460px;top:52px">
+          <div class="hd-tag" style="color:#e9a417">HĐ 03</div><div class="ph">Phase 2 · Sản phẩm</div>
+          <div class="nm">Xây dựng ứng dụng TAPAI</div>
+          <div class="dt">Xây dựng model và lớp điều phối · training data, tinh chỉnh RAG · lập trình ứng dụng chat · đạt bộ use case UC-01…UC-07</div>
+        </div>
+        <div class="roaditem a" style="--d:.85s;left:690px;top:250px">
+          <div class="hd-tag" style="color:#7a5af8">HĐ 04</div><div class="ph">Phase 3 · Vận hành</div>
+          <div class="nm">Đào tạo &amp; chuyển giao</div>
+          <div class="dt">Chuyển giao hạ tầng và công nghệ · đào tạo quản trị viên và người dùng · Tân Phát tự vận hành sau bàn giao</div>
+        </div>
+        <div class="roaditem a" style="--d:1s;left:920px;top:52px">
+          <div class="hd-tag" style="color:#123c8f">HĐ 05</div><div class="ph">Phase 3 · Mở rộng</div>
+          <div class="nm">Tích hợp &amp; nâng cấp</div>
+          <div class="dt">Mở rộng sang phòng ban mới · tích hợp thêm ERP/CRM/Kho · tối ưu theo phản hồi thực tế</div>
+        </div>
+
+        <div class="a" style="--d:1.1s;position:absolute;left:0;right:0;bottom:0;border:1px dashed #c8d9f5;background:#fafcff;border-radius:11px;padding:12px 18px;font-size:13px;color:var(--accent-deep);font-style:italic">
+          Mỗi khối là một hợp đồng độc lập, nghiệm thu định lượng trước khi sang bước sau — Tân Phát có thể dừng, mở rộng hoặc điều chỉnh phạm vi sau mỗi hợp đồng.
+        </div>
+      </div>
+    </section>
+
+    <!-- chrome -->
+    <div class="chrome">
+      <div class="brand"><b>TAPAI</b> · TÂN PHÁT ETEK × RIKKEI EDU</div>
+      <div class="pageno" id="pageno">01 / 18</div>
+    </div>
+    <button class="navbtn prev" id="btnPrev" aria-label="Slide trước"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button class="navbtn next" id="btnNext" aria-label="Slide sau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg></button>
+    <div class="dots" id="dots"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const slides=[...document.querySelectorAll('.slide')];
+  const stage=document.getElementById('stage');
+  const progress=document.getElementById('progress');
+  const pageno=document.getElementById('pageno');
+  const dots=document.getElementById('dots');
+  let cur=0;
+
+  slides.forEach((s,i)=>{
+    const b=document.createElement('button');
+    b.setAttribute('aria-label','Đến slide '+(i+1)+': '+(s.dataset.title||''));
+    b.title=s.dataset.title||('Slide '+(i+1));
+    b.addEventListener('click',()=>go(i));
+    dots.appendChild(b);
+  });
+  const dotBtns=[...dots.children];
+
+  function go(n){
+    n=Math.max(0,Math.min(slides.length-1,n));
+    if(n===cur && cur>=0 && slides[cur].classList.contains('on')) return;
+    if(cur>=0) slides[cur].classList.remove('on');
+    cur=n;
+    // force reflow so CSS animations restart cleanly on re-entry
+    void slides[cur].offsetWidth;
+    slides[cur].classList.add('on');
+    progress.style.width=((cur+1)/slides.length*100)+'%';
+    pageno.textContent=String(cur+1).padStart(2,'0')+' / '+slides.length;
+    dotBtns.forEach((d,i)=>d.classList.toggle('cur',i===cur));
+    if(location.hash!=='#'+(cur+1)) history.replaceState(null,'','#'+(cur+1));
+  }
+  document.getElementById('btnPrev').addEventListener('click',()=>go(cur-1));
+  document.getElementById('btnNext').addEventListener('click',()=>go(cur+1));
+  addEventListener('keydown',e=>{
+    if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' ')  {e.preventDefault();go(cur+1);}
+    if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(cur-1);}
+    if(e.key==='Home'){go(0);} if(e.key==='End'){go(slides.length-1);}
+  });
+  let tx=null;
+  addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
+  addEventListener('touchend',e=>{
+    if(tx===null)return;
+    const dx=e.changedTouches[0].clientX-tx;
+    if(Math.abs(dx)>50) go(cur+(dx<0?1:-1));
+    tx=null;
+  },{passive:true});
+
+  function fit(){
+    const s=Math.min(innerWidth/1280,innerHeight/720);
+    stage.style.transform='scale('+s+')';
+  }
+  addEventListener('resize',fit);
+  fit();
+
+  const h=parseInt((location.hash||'').slice(1),10);
+  cur=-1;
+  go(isNaN(h)?0:h-1);
+})();
+</script>
+</body>
+</html>
